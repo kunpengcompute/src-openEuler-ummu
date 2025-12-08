@@ -1,10 +1,9 @@
-%define debug_package %{nil}
 Summary: Implementation of UMMU library
 Name: libummu
-Version: 1.0.0
-Release: 2
+Version: 1.0.1
+Release: 0
 License: MIT
-%global libummu_version 1
+%global abi_version  1
 Group: Development/Libraries/C
 URL: https://gitee.com/openeuler/ummu/
 Source0: %{name}.tar.gz
@@ -21,6 +20,7 @@ Implementation of UMMU library
 
 %package devel
 Summary:  Implementation of UMMU library
+Requires: %{name}%{?_isa} = %{version}-%{release}
 
 %description devel
 This package is required to manage permission table
@@ -35,36 +35,51 @@ cd build
 cmake .. \
   -DCMAKE_INSTALL_PREFIX=/usr \
   -DCMAKE_INSTALL_LIBDIR=lib64 \
-  -DCMAKE_BUILD_TYPE=Release 
+  -DCMAKE_C_FLAGS="%{optflags}" \
+  -DCMAKE_CXX_FLAGS="%{optflags}" \
+  -DPROJECT_VERSION=%{version} \
+  -DLIB_SOVERSION=%{abi_version}
+
 make
 
 %install
 rm -rf %{buildroot}
 mkdir -p %{buildroot}
+mkdir -p %{buildroot}%{_docdir}/ub/%{name}/
+mkdir -p %{buildroot}%{_mandir}/man3/
+cp -a doc/* %{buildroot}%{_docdir}/ub/%{name}/
+install -m 644 README.md %{buildroot}%{_docdir}/ub/%{name}/
+install -m 644 doc/man3/libummu.3 %{buildroot}%{_mandir}/man3/libummu.3
+gzip -f9n %{buildroot}%{_mandir}/man3/libummu.3
+
 cd build
 #cmake --install . --prefix %{buildroot}/usr
 make DESTDIR=%{buildroot} install
 cd %{buildroot}%{_libdir}
-cp -a libummu.so libummu.so.%{libummu_version}
-
-ln -sf libummu.so.%{libummu_version} libummu.so
 
 #%clean
 #rm -rf $RPM_BUILD_ROOT
 
 %preun
 cd %{_libdir}
-rm libummu.so
 
 %files
-%{_libdir}/libummu.so.%{libummu_version}
+%{_libdir}/libummu.so.*
  
 %files devel
-%{_libdir}/libummu.so*
+%{_libdir}/libummu.so
 %{_includedir}/ummu_api.h
 %{_includedir}/ummu_core.h
+%doc %{_docdir}/ub/%{name}/*
+%{_mandir}/man3/libummu.3.gz
 
 %changelog
+* Wed Dec 3 2025 Liming An <anliming1@h-partners.com> - 1.0.1-0
+- Add UMMU library doc and readme.
+  Delete unused readme files.
+  Modify cmake version from cmakelist.
+  Modify build add debuginfo
+
 * Sat Nov 15 2025 Liming An <anliming1@h-partners.com> - 1.0.0-2
 - Remove the x86 support from the source code and specify the
   aarch64 in the spec.
