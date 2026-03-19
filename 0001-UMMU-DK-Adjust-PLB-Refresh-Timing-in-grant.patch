@@ -1,0 +1,36 @@
+From fc66ea2c4e218ee4a526553d723780629aedf64d Mon Sep 17 00:00:00 2001
+From: Liming An <anliming1@h-partners.com>
+Date: Tue, 17 Mar 2026 13:45:45 +0800
+Subject: [PATCH 1/3] UMMU-DK: Adjust PLB Refresh Timing in grant
+
+driver inclusion
+category: bugfix
+bugzilla: https://atomgit.com/openeuler/ummu/issues/2
+CVE: NA
+
+-----------------------------------------------------------
+
+Refresh PLB only when UMMU_ADD_TOKEN or grant fails.
+
+Signed-off-by: Liming An <anliming1@h-partners.com>
+Signed-off-by: Yanlong Zhu <zhuyanlong3@huawei.com>
+---
+ ummu_mapt.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ummu_mapt.c b/ummu_mapt.c
+index c3b17d3..fa3fad6 100644
+--- a/ummu_mapt.c
++++ b/ummu_mapt.c
+@@ -783,7 +783,7 @@ static int ummu_grant_imp(struct ummu_mapt_info *mapt_info, struct ummu_data_inf
+ 		UMMU_MAPT_ERROR_LOG("Mode is invalid, only support entry or table mode.\n");
+ 		return -EINVAL;
+ 	}
+-	if (data->op == UMMU_ADD_TOKEN) {
++	if (data->op == UMMU_ADD_TOKEN || ret != 0) {
+ 		ummu_plbi_va_cmd(mapt_info, data);
+ 	}
+ 
+-- 
+2.43.0
+
