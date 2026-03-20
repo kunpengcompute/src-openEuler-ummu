@@ -1,0 +1,89 @@
+From da292e6f46d4f40fedfd9c70a276ac2dde1750f8 Mon Sep 17 00:00:00 2001
+From: Liming An <anliming1@h-partners.com>
+Date: Tue, 17 Mar 2026 13:47:03 +0800
+Subject: [PATCH 2/3] UMMU-DK: Fix log level initialization issue
+
+driver inclusion
+category: bugfix
+bugzilla: https://atomgit.com/openeuler/ummu/issues/2
+CVE: NA
+
+-----------------------------------------------------------
+
+1.The log level read buffer is initialized to prevent the default value
+from affecting the read operation.
+2.Synchronized the changes in the kernel header file ummu_core.h.
+3.The README file is adapted to the code repository address change.
+
+Signed-off-by: Sihui Jiang <jiangsihui@huawei.com>
+Signed-off-by: Liming An <jiangsihui@huawei.com>
+---
+ README.md                  | 8 +++++---
+ kernel_headers/ummu_core.h | 1 +
+ ummu_common.h              | 1 +
+ ummu_main.c                | 2 +-
+ 4 files changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/README.md b/README.md
+index c847c23..0da39b0 100644
+--- a/README.md
++++ b/README.md
+@@ -10,14 +10,16 @@
+   ## For Production Use
+   Two rpm packages are supported: libummu-${version}.aarch64.rpm, libummu-devel-${version}.aarch64.rpm. You can download at (xxx).
+    You can install them by using:
+-   > rpm -ivh libummu-${version}.aarch64.rpm
+-   > rpm -ivh libummu-devel-${version}.aarch64.rpm
++
++    rpm -ivh libummu-${version}.aarch64.rpm
++    rpm -ivh libummu-devel-${version}.aarch64.rpm
+ 
+    libummu.so would be installed at /usr/lib64, include files would be installed at /usr/include.
+ 
+   ## For Testing and Development
+    A local copy of the Git Repository can be obtained by cloning it from the original UMMU library repository using:
+-   > git clone https://gitee.com/openeuler/ummu.git
++
++    git clone https://atomgit.com/openeuler/ummu
+ 
+ # License
+   UMMU library is licensed under SPDX-License-Identifier: MIT.
+diff --git a/kernel_headers/ummu_core.h b/kernel_headers/ummu_core.h
+index 8ed0aba..d35cc80 100644
+--- a/kernel_headers/ummu_core.h
++++ b/kernel_headers/ummu_core.h
+@@ -102,6 +102,7 @@ struct ummu_tid_info {
+ #define HW_CAP_EXPAN (1UL << 0)
+ #define HW_CAP_DOUBLE_PLBI (1UL << 1)
+ #define HW_CAP_KCMD_PLBI (1UL << 2)
++#define HW_CAP_IOPF (1UL << 3)
+ 
+ #define TID_MISC_NAME "ummu/tid"
+ #define TID_DEVICE_NAME "/dev/" TID_MISC_NAME
+diff --git a/ummu_common.h b/ummu_common.h
+index 2760069..10a63ec 100644
+--- a/ummu_common.h
++++ b/ummu_common.h
+@@ -58,5 +58,6 @@ unsigned long find_first_bit(const unsigned long *array, unsigned long size);
+ unsigned long find_next_bit(const unsigned long *array, unsigned long size, unsigned long offset);
+ 
+ int ummu_gen_random(uint32_t *value);
++
+ #endif
+ 
+diff --git a/ummu_main.c b/ummu_main.c
+index f6f792e..f88195b 100644
+--- a/ummu_main.c
++++ b/ummu_main.c
+@@ -35,7 +35,7 @@ static void ummu_mapt_info_destroy(void *info)
+ static void ummu_get_log_level(void)
+ {
+ 	FILE *fd = fopen("/usr/lib64/ummu_log_level", "r");
+-	char buffer[MAX_LEVEL_INDEX];
++	char buffer[MAX_LEVEL_INDEX] = { 0 };
+ 	long input_log_level;
+ 	char *end_ptr = NULL;
+ 
+-- 
+2.43.0
+

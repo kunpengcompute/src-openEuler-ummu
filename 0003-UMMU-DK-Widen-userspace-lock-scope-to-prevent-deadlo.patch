@@ -1,0 +1,176 @@
+From 58607fdee0cfed1da297ff2449b7452d7168843c Mon Sep 17 00:00:00 2001
+From: Liming An <anliming1@h-partners.com>
+Date: Wed, 18 Mar 2026 10:00:24 +0800
+Subject: [PATCH 3/3] UMMU-DK: Widen userspace lock scope to prevent deadlock
+ with kernfs
+
+driver inclusion
+category: bugfix
+bugzilla: https://atomgit.com/openeuler/ummu/issues/3
+CVE: NA
+
+-----------------------------------------------------------
+
+Currently, libummu allows ioctl and mmap operations to run concurrently,
+relying on an internal mutex in ummu-core for synchronization. While
+this is safe within the ummu subsystem, it introduces a potential
+deadlock when an upper-layer application holds the kernfs lock while
+waiting for the mmap path to complete. If, during that window, an ioctl
+enters ummu-core and contends for the same internal mutex, a circular
+dependency forms between kernfs and ummu-core locks, leading to
+deadlock.
+
+To eliminate this risk, widen the scope of the userspace serialization
+lock so that both ioctl and mmap are mutually exclusive at the
+application level before entering the kernel. This prevents concurrent
+entry into ummu-core paths that could otherwise form a lock dependency
+cycle with kernfs.
+
+Signed-off-by: Wentao Li <liwentao44@huawei.com>
+Signed-off-by: Liming An <jiangsihui@huawei.com>
+---
+ ummu_main.c |  1 -
+ ummu_mapt.c | 16 +++++++++-------
+ ummu_mapt.h |  1 -
+ 3 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/ummu_main.c b/ummu_main.c
+index f88195b..26c7a88 100644
+--- a/ummu_main.c
++++ b/ummu_main.c
+@@ -64,7 +64,6 @@ static void ummu_get_log_level(void)
+ static int ummu_ctx_init(struct ummu_ctx_info *ctx)
+ {
+ 	(void)pthread_mutex_init(&ctx->ctx_mutex, NULL);
+-	ctx->tid_cnt = 0;
+ 	ctx->shared_fd = -1;
+ 
+ 	errno = 0;
+diff --git a/ummu_mapt.c b/ummu_mapt.c
+index fa3fad6..7522624 100644
+--- a/ummu_mapt.c
++++ b/ummu_mapt.c
+@@ -851,7 +851,6 @@ int ummu_grant(uint32_t tid, void *data, size_t data_size, enum ummu_mapt_perm p
+ 		return -EINVAL;
+ 	}
+ 	(void)pthread_mutex_lock(&mapt_info->mapt_mutex);
+-	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 
+ 	data_info.data = data;
+ 	data_info.data_size = data_size;
+@@ -861,6 +860,7 @@ int ummu_grant(uint32_t tid, void *data, size_t data_size, enum ummu_mapt_perm p
+ 
+ 	if ((bool)(ummu_check_data(&data_info, mapt_info->mode) != 0) ||
+ 		(bool)(ummu_perm_data_preproc(&data_info) != 0)) {
++		(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 		(void)pthread_mutex_unlock(&mapt_info->mapt_mutex);
+ 		return -EINVAL;
+ 	}
+@@ -868,11 +868,13 @@ int ummu_grant(uint32_t tid, void *data, size_t data_size, enum ummu_mapt_perm p
+ 	opt = ummu_grant_check(mapt_info, &data_info);
+ 	if (opt == UMMU_OP_END) {
+ 		UMMU_MAPT_ERROR_LOG("Check grant failed.\n");
++		(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 		(void)pthread_mutex_unlock(&mapt_info->mapt_mutex);
+ 		return -EINVAL;
+ 	}
+ 	data_info.op = opt;
+ 	ret = ummu_grant_imp(mapt_info, &data_info);
++	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 	if (ret == 0) {
+ 		ret = ummu_update_info(opt, mapt_info, &data_info);
+ 	}
+@@ -918,7 +920,6 @@ static int ummu_ungrant_data(uint32_t tid, void *data, size_t size, uint32_t tok
+ 		return -EINVAL;
+ 	}
+ 	(void)pthread_mutex_lock(&mapt_info->mapt_mutex);
+-	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 
+ 	data_info.lvl = MAX_LEVEL_INDEX;
+ 	data_info.data = data;
+@@ -929,6 +930,7 @@ static int ummu_ungrant_data(uint32_t tid, void *data, size_t size, uint32_t tok
+ 	data_info.data_limit = (uint64_t)data + (uint64_t)size - 1;
+ 
+ 	if (mapt_info->mode == MAPT_MODE_TABLE && !ALIGN_VPAGE_SHIFT_CHECK((uint64_t)data_info.data)) {
++		(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 		(void)pthread_mutex_unlock(&mapt_info->mapt_mutex);
+ 		UMMU_MAPT_ERROR_LOG("Table mode, data_base must be 4K aligned.\n");
+ 		ret = -EINVAL;
+@@ -937,6 +939,7 @@ static int ummu_ungrant_data(uint32_t tid, void *data, size_t size, uint32_t tok
+ 
+ 	opt = ummu_ungrant_check(mapt_info, &data_info);
+ 	if (opt == UMMU_OP_END) {
++		(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 		(void)pthread_mutex_unlock(&mapt_info->mapt_mutex);
+ 		ret = -EINVAL;
+ 		goto out;
+@@ -944,6 +947,7 @@ static int ummu_ungrant_data(uint32_t tid, void *data, size_t size, uint32_t tok
+ 	data_info.op = opt;
+ 
+ 	ret = ummu_ungrant_imp(mapt_info, &data_info);
++	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 	if (ret == 0) {
+ 		ret = ummu_update_info(opt, mapt_info, &data_info);
+ 	}
+@@ -1045,12 +1049,11 @@ int ummu_free_tid(uint32_t tid)
+ 	}
+ 
+ 	(void)pthread_mutex_lock(&mapt_info->mapt_mutex);
+-	ummu_ctx->tid_cnt--;
+ 	(void)ummu_map_del(ummu_ctx->mapt_map, tid);
+-	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 	(void)pthread_mutex_unlock(&mapt_info->mapt_mutex);
+ 	ummu_mapt_destroy(mapt_info);
+ 	ummu_put_tid(ummu_ctx->shared_fd, tid);
++	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 
+ 	return 0;
+ }
+@@ -1074,6 +1077,7 @@ int ummu_allocate_tid(struct ummu_tid_attr *tid_attr, uint32_t *tid)
+ 	}
+ 	info.mode = tid_attr->mode;
+ 
++	(void)pthread_mutex_lock(&ummu_ctx->ctx_mutex);
+ 	ret = ummu_get_tid(ummu_ctx->shared_fd, &info);
+ 	if (ret != 0) {
+ 		UMMU_MAPT_ERROR_LOG("Get tid failed, ret = %d.\n", ret);
+@@ -1087,23 +1091,21 @@ int ummu_allocate_tid(struct ummu_tid_attr *tid_attr, uint32_t *tid)
+ 		goto err_mapt_create;
+ 	}
+ 
+-	(void)pthread_mutex_lock(&ummu_ctx->ctx_mutex);
+ 	ret = ummu_map_insert(ummu_ctx->mapt_map, info.tid, (void *)mapt_info);
+ 	if (ret != 0) {
+ 		UMMU_MAPT_ERROR_LOG("Insert mapt map failed.\n");
+ 		goto err_map_insert;
+ 	}
+-	ummu_ctx->tid_cnt++;
+ 	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 	*tid = info.tid;
+ 
+ 	return 0;
+ 
+ err_map_insert:
+-	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 	ummu_mapt_destroy(mapt_info);
+ err_mapt_create:
+ 	ummu_put_tid(ummu_ctx->shared_fd, info.tid);
++	(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 	return ret;
+ }
+ 
+diff --git a/ummu_mapt.h b/ummu_mapt.h
+index 8df93cc..896489a 100644
+--- a/ummu_mapt.h
++++ b/ummu_mapt.h
+@@ -115,7 +115,6 @@ struct ummu_mapt_info {
+ };
+ 
+ struct ummu_ctx_info {
+-	uint32_t tid_cnt;
+ 	pthread_mutex_t ctx_mutex;
+ 	void *mapt_map;
+ 	int shared_fd;
+-- 
+2.43.0
+
