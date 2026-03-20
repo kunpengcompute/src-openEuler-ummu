@@ -1,7 +1,7 @@
 Summary: Implementation of UMMU library
 Name: libummu
-Version: 1.0.1
-Release: 0
+Version: 1.0.2
+Release: 1
 License: MIT
 %global abi_version  1
 Group: Development/Libraries/C
@@ -27,7 +27,7 @@ This package is required to manage permission table
 for SVA scene.
 
 %prep
-%setup -q -n ummu
+%autosetup -n ummu -p1
 
 %build
 mkdir -p build
@@ -74,6 +74,13 @@ cd %{_libdir}
 %{_mandir}/man3/libummu.3.gz
 
 %changelog
+* Tue Mar 17 2026 Liming An <anliming1@h-partners.com> - 1.0.2-1
+- Adjust PLB Refresh Timing in grant
+  Fix log level initialization issue.
+  Synchronized the changes in the kernel header file ummu_core.h.
+  The README file is adapted to the code repository address change.
+  Widen userspace lock scope to prevent deadlock with kernfs.
+
 * Wed Dec 3 2025 Liming An <anliming1@h-partners.com> - 1.0.1-0
 - Add UMMU library doc and readme.
   Delete unused readme files.
