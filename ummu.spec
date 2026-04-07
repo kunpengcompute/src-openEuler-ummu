@@ -1,6 +1,6 @@
 Summary: Implementation of UMMU library
 Name: libummu
-Version: 1.0.2
+Version: 1.0.3
 Release: 1
 License: MIT
 %global abi_version  1
@@ -10,6 +10,7 @@ Source0: %{name}.tar.gz
 Patch1: 0001-UMMU-DK-Adjust-PLB-Refresh-Timing-in-grant.patch
 Patch2: 0002-UMMU-DK-Fix-log-level-initialization-issue.patch
 Patch3: 0003-UMMU-DK-Widen-userspace-lock-scope-to-prevent-deadlo.patch
+Patch4: 0004-UMMU-DK-Fixing-the-lock-usage-problem.patch
 
 BuildRequires:  cmake
 BuildRequires:  gcc-c++
@@ -77,6 +78,9 @@ cd %{_libdir}
 %{_mandir}/man3/libummu.3.gz
 
 %changelog
+* Tue Apr 7 2026 Liming An <anliming1@h-partners.com> - 1.0.3-1
+- Fixing the lock usage problem
+
 * Tue Mar 17 2026 Liming An <anliming1@h-partners.com> - 1.0.2-1
 - Adjust PLB Refresh Timing in grant
   Fix log level initialization issue.

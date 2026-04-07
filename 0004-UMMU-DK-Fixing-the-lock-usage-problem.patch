@@ -1,0 +1,36 @@
+From 172e2447637e2d82bf04e65a7e4696dd49bce15d Mon Sep 17 00:00:00 2001
+From: Liming An <anliming1@h-partners.com>
+Date: Tue, 7 Apr 2026 13:28:25 +0800
+Subject: [PATCH] UMMU-DK: Fixing the lock usage problem
+
+driver inclusion
+category: bugfix
+bugzilla: https://atomgit.com/openeuler/ummu/issues/3
+CVE: NA
+
+-----------------------------------------------------------
+
+The problem that the abnormal branch of tid allocation
+is not released is fixed.
+
+Signed-off-by: Jiashun Wang <wangjiashun@huawei.com>
+Signed-off-by: Liming An <anliming1@h-partners.com>
+---
+ ummu_mapt.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/ummu_mapt.c b/ummu_mapt.c
+index 7522624..5146d3b 100644
+--- a/ummu_mapt.c
++++ b/ummu_mapt.c
+@@ -1081,6 +1081,7 @@ int ummu_allocate_tid(struct ummu_tid_attr *tid_attr, uint32_t *tid)
+ 	ret = ummu_get_tid(ummu_ctx->shared_fd, &info);
+ 	if (ret != 0) {
+ 		UMMU_MAPT_ERROR_LOG("Get tid failed, ret = %d.\n", ret);
++		(void)pthread_mutex_unlock(&ummu_ctx->ctx_mutex);
+ 		return ret;
+ 	}
+ 
+-- 
+2.43.0
+
