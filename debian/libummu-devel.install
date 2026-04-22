@@ -1,0 +1,3 @@
+usr/lib/*/libummu.so
+usr/include/ummu_api.h
+usr/include/ummu_core.h
