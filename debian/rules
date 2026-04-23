@@ -1,0 +1,85 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/buildflags.mk
+
+UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
+ABI_VERSION := 1
+UPSTREAM_TARBALL := $(CURDIR)/libummu.tar.gz
+EXTRACTED_SOURCE_DIR := $(CURDIR)/ummu
+BUILD_COPY_ROOT := $(CURDIR)/debian/build-src
+BUILD_SOURCE_DIR := $(BUILD_COPY_ROOT)/ummu
+BUILD_DIR := $(BUILD_SOURCE_DIR)/build
+PATCHES := \
+	$(CURDIR)/0001-UMMU-DK-Adjust-PLB-Refresh-Timing-in-grant.patch \
+	$(CURDIR)/0002-UMMU-DK-Fix-log-level-initialization-issue.patch \
+	$(CURDIR)/0003-UMMU-DK-Widen-userspace-lock-scope-to-prevent-deadlo.patch \
+	$(CURDIR)/0004-UMMU-DK-Fixing-the-lock-usage-problem.patch
+
+%:
+	dh $@
+
+override_dh_auto_clean:
+	rm -rf $(EXTRACTED_SOURCE_DIR) $(BUILD_COPY_ROOT)
+
+override_dh_auto_configure:
+	rm -rf $(EXTRACTED_SOURCE_DIR) $(BUILD_COPY_ROOT)
+	tar -xf $(UPSTREAM_TARBALL) -C $(CURDIR)
+	set -e; \
+	for patch in $(PATCHES); do \
+		cd $(EXTRACTED_SOURCE_DIR) && patch -p1 < $$patch; \
+	done
+	mkdir -p $(BUILD_COPY_ROOT)
+	cp -a $(EXTRACTED_SOURCE_DIR) $(BUILD_COPY_ROOT)/
+	mkdir -p $(BUILD_DIR)
+	cd $(BUILD_DIR) && cmake .. \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib/$(DEB_HOST_MULTIARCH) \
+		-DCMAKE_C_FLAGS="$(CFLAGS)" \
+		-DCMAKE_CXX_FLAGS="$(CXXFLAGS)" \
+		-DPROJECT_VERSION=$(UPSTREAM_VERSION) \
+		-DLIB_SOVERSION=$(ABI_VERSION)
+
+override_dh_auto_build:
+	$(MAKE) -C $(BUILD_DIR)
+
+override_dh_auto_test:
+	:
+
+override_dh_auto_install:
+	rm -rf $(CURDIR)/debian/tmp $(CURDIR)/debian/libummu $(CURDIR)/debian/libummu-devel
+	$(MAKE) -C $(BUILD_DIR) DESTDIR=$(CURDIR)/debian/tmp install
+	# Upstream CMakeLists.txt installs the library to lib64 directly, so move it
+	# into Debian's multiarch directory after install.
+	install -d $(CURDIR)/debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)
+	if [ -d $(CURDIR)/debian/tmp/usr/lib64 ]; then \
+		mv $(CURDIR)/debian/tmp/usr/lib64/libummu.so* $(CURDIR)/debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/; \
+		rmdir $(CURDIR)/debian/tmp/usr/lib64; \
+	fi
+	install -d $(CURDIR)/debian/libummu-devel/usr/share/doc/ub/libummu
+	cp -a $(BUILD_SOURCE_DIR)/doc/* $(CURDIR)/debian/libummu-devel/usr/share/doc/ub/libummu/
+	install -m 0644 $(BUILD_SOURCE_DIR)/README.md $(CURDIR)/debian/libummu-devel/usr/share/doc/ub/libummu/README.md
+	install -d $(CURDIR)/debian/libummu-devel/usr/share/man/man3
+	install -m 0644 $(BUILD_SOURCE_DIR)/doc/man3/libummu.3 $(CURDIR)/debian/libummu-devel/usr/share/man/man3/libummu.3
+	gzip -f9n $(CURDIR)/debian/libummu-devel/usr/share/man/man3/libummu.3
+
+override_dh_install:
+	dh_install --sourcedir=debian/tmp
+
+override_dh_installdocs:
+	:
+
+override_dh_installman:
+	:
+
+override_dh_installchangelogs:
+	:
+
+override_dh_compress:
+	dh_compress -X/usr/share/doc/ub/libummu
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(CURDIR)/debian/libummu/usr/lib/$(DEB_HOST_MULTIARCH)

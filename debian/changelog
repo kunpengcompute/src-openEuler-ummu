@@ -1,0 +1,8 @@
+libummu (1.0.3) unstable; urgency=medium
+
+  * Reproduce the original RPM build flow with Debian packaging.
+  * Extract libummu.tar.gz, apply the four downstream patches, and
+    build from a copied source tree under debian/.
+  * Keep installed files aligned with the spec package output.
+
+ -- Liming An <anliming1@h-partners.com>  Wed, 22 Apr 2026 12:00:00 +0800

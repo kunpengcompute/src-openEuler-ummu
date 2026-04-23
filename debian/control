@@ -1,0 +1,23 @@
+Source: libummu
+Section: libs
+Priority: optional
+Maintainer: Liming An <anliming1@h-partners.com>
+Build-Depends: debhelper-compat (= 13), cmake, gcc, g++
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+Homepage: https://atomgit.com/openeuler/ummu
+
+Package: libummu
+Section: libs
+Architecture: arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Implementation of the UMMU library
+ Implementation of the UMMU library.
+
+Package: libummu-devel
+Section: libdevel
+Architecture: arm64
+Depends: libummu (= ${binary:Version}), ${misc:Depends}
+Description: Development files for the UMMU library
+ This package provides the headers, documentation and man page required
+ to build against libummu.

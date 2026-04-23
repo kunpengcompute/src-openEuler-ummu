@@ -1,0 +1,10 @@
+This packaging intentionally mirrors the original RPM spec flow.
+
+During a Debian build, debian/rules:
+ extracts libummu.tar.gz to ./ummu
+ applies the four downstream patches with -p1
+ copies the prepared source tree to debian/build-src/ummu
+ configures and builds from debian/build-src/ummu/build
+
+The generated ./ummu and debian/build-src trees are removed by the clean
+target.
