@@ -1,0 +1,38 @@
+From 9e49a54b5d3f2f50b2e6dfd4f4c3e7772d8c2e24 Mon Sep 17 00:00:00 2001
+From: Liming An <anliming1@h-partners.com>
+Date: Tue, 30 Jun 2026 12:00:00 +0800
+Subject: [PATCH] UMMU-DK: Fix libummu man page section and pointers
+
+libummu.3 is installed in section 3, but its .TH header declares section
+1.  The C prototypes also escape pointer asterisks as \*, which roff
+interprets as string interpolation and reports as undefined t/d/s strings.
+
+Signed-off-by: Liming An <anliming1@h-partners.com>
+---
+ doc/man3/libummu.3 | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/doc/man3/libummu.3 b/doc/man3/libummu.3
+index 0e5d1b2..8f6d6f4 100644
+--- a/doc/man3/libummu.3
++++ b/doc/man3/libummu.3
+@@ -1,4 +1,4 @@
+-.TH "LIBUMMU" "1" "libummu"
++.TH "LIBUMMU" "3" "libummu"
+ .SH NAME
+ libummu \- overview of UMMU library
+ .SH SYNOPSIS
+@@ -17 +17 @@
+-.B ummu_allocate_tid(struct ummu_tid_attr \*tid_attr, uint32_t \*tid)
++.B ummu_allocate_tid(struct ummu_tid_attr *tid_attr, uint32_t *tid)
+@@ -31 +31 @@
+-.B ummu_grant(uint32_t tid, void \*data, size_t data_size,enum ummu_mapt_perm perm, struct ummu_seg_attr \*seg_attr)
++.B ummu_grant(uint32_t tid, void *data, size_t data_size,enum ummu_mapt_perm perm, struct ummu_seg_attr *seg_attr)
+@@ -58 +58 @@
+-.B ummu_ungrant(uint32_t tid, void \*data, size_t size)
++.B ummu_ungrant(uint32_t tid, void *data, size_t size)
+@@ -69 +69 @@
+-.B ummu_ungrant_by_token(uint32_t tid, void \*data, size_t size, uint32_t token_val)
++.B ummu_ungrant_by_token(uint32_t tid, void *data, size_t size, uint32_t token_val)
+-- 
+2.43.0

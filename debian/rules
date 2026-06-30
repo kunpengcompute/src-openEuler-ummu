@@ -17,7 +17,8 @@ PATCHES := \
 	$(CURDIR)/0001-UMMU-DK-Adjust-PLB-Refresh-Timing-in-grant.patch \
 	$(CURDIR)/0002-UMMU-DK-Fix-log-level-initialization-issue.patch \
 	$(CURDIR)/0003-UMMU-DK-Widen-userspace-lock-scope-to-prevent-deadlo.patch \
-	$(CURDIR)/0004-UMMU-DK-Fixing-the-lock-usage-problem.patch
+	$(CURDIR)/0004-UMMU-DK-Fixing-the-lock-usage-problem.patch \
+	$(CURDIR)/0005-UMMU-DK-Fix-libummu-man-page-section-and-pointers.patch
 
 %:
 	dh $@
@@ -69,13 +70,7 @@ override_dh_auto_install:
 override_dh_install:
 	dh_install --sourcedir=debian/tmp
 
-override_dh_installdocs:
-	:
-
 override_dh_installman:
-	:
-
-override_dh_installchangelogs:
 	:
 
 override_dh_compress:
